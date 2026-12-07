@@ -5,7 +5,7 @@ Runs three scanners:
 | Scanner | Checks | Job |
 | --- | --- | --- |
 | Gitleaks | Secrets, over full history | `Scan (gitleaks, bearer)` |
-| Bearer | SAST. Fails on `fail_severity`, reports `warn_severity`. | `Scan (gitleaks, bearer)` |
+| Bearer | SAST. Fails on `fail_severity`, reports `warn_severity`. On by default; turn off with `bearer: false`. | `Scan (gitleaks, bearer)` |
 | Trivy | Terraform/OpenTofu misconfiguration. Opt-in via `iac_scan`. | `IaC Scan (trivy)` |
 
 Gitleaks and Bearer share one job because GitHub bills each job for at least one minute and both finish in seconds. A Gitleaks finding fails the job before Bearer runs (`security-scan.yml:59-63`).
@@ -34,6 +34,7 @@ jobs:
 |-------|---------|-------------|
 | `fail_severity` | `critical,high` | Bearer severities that fail the build. |
 | `warn_severity` | `medium,low,warning` | Bearer severities reported without failing. |
+| `bearer` | `true` | Run the Bearer scan. Set `false` for a repo with no source code Bearer supports, such as a notes or docs repo, where Bearer exits 1 with "Security report is not yet available". |
 | `iac_scan` | `false` | Run the Trivy IaC config scan and publish its SARIF to code scanning. |
 | `iac_path` | `terraform` | Directory scanned when `iac_scan` is enabled. |
 | `runs-on` | `'"ubuntu-latest"'` | Runner labels as JSON for both jobs, e.g. `'["self-hosted","air"]'`. Pass `${{ vars.CI_RUNNER }}`. Empty falls back to `ubuntu-latest`. |
