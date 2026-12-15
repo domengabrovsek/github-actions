@@ -116,6 +116,9 @@ runs:
       with:
         result-encoding: json
         script: |
+          // A manual or scheduled redeploy ships no new PR, so it keeps its own message.
+          const trigger = context.payload.workflow_run?.event ?? context.eventName;
+          if (trigger !== 'push') return null;
           const sha = context.payload.workflow_run?.head_sha || context.sha;
           const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
             owner: context.repo.owner,

@@ -144,7 +144,7 @@ The same message sent as the last step of a deploy job that already runs. The ac
 
 ### Deploys on the pull request's message
 
-The relay keeps one Telegram message per pull request. A `deploy_success` or `deploy_failure`, or a `ci_status` `success` / `failure` for a workflow whose name contains `Deploy`, looks up the merged pull request whose merge commit is the deployed commit. The action then sends that pull request with the message, and the relay edits the pull request's message and reacts with 🏆 or 😱 instead of posting. With no merged pull request, or no message for it in the relay, the notice is posted as before.
+The relay keeps one Telegram message per pull request. A `deploy_success` or `deploy_failure`, or a `ci_status` `success` / `failure` for a workflow whose name contains `Deploy`, looks up the merged pull request whose merge commit is the deployed commit. Only push-triggered deploys do this; a manual or scheduled redeploy posts its own notice. The action then sends that pull request with the message, and the relay edits the pull request's message and reacts with 🏆 or 😱 instead of posting. With no merged pull request, or no message for it in the relay, the notice is posted as before.
 
 The lookup needs `pull-requests: read` in the calling job. Without it the lookup fails quietly and the notice is posted as before.
 
