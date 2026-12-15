@@ -97,15 +97,16 @@ runs:
             return `  ${sha} - ${message}`;
           }).join('\n');
 
-    # A deploy result also updates the Telegram message of the pull request that
-    # shipped it: the relay edits that message and sets a reaction, and sends this
+    # A deploy start or result also updates the Telegram message of the pull request that
+    # ships it: the relay edits that message and sets a reaction, and sends this
     # one as a normal message only when it holds no message for a merged PR. Needs
     # pull-requests: read. Without it, or with no merged PR, the message goes out as
     # before. ci_status counts only for workflows named like "Deploy".
     - name: Find the shipped pull request
       id: shipped
       if: >-
-        (inputs.event_type == 'deploy_success' || inputs.event_type == 'deploy_failure' ||
+        (inputs.event_type == 'deploy_started' || inputs.event_type == 'deploy_success' ||
+        inputs.event_type == 'deploy_failure' ||
         (inputs.event_type == 'ci_status' && contains(inputs.title, 'Deploy') &&
         (inputs.status == 'success' || inputs.status == 'failure')))
       continue-on-error: true
@@ -127,10 +128,13 @@ runs:
           });
           const shipped = pulls.find((p) => p.merged_at && p.merge_commit_sha === sha);
           if (!shipped) return null;
-          const ok = process.env.EVENT_TYPE === 'deploy_success' || process.env.STATUS === 'success';
+          const { EVENT_TYPE: event, STATUS: status } = process.env;
+          const state = event === 'deploy_started' ? 'deploying'
+            : event === 'deploy_success' || status === 'success' ? 'deployed'
+            : 'deploy_failed';
           return {
             pr: { repo: `${context.repo.owner}/${context.repo.repo}`, number: shipped.number },
-            state: ok ? 'deployed' : 'deploy_failed',
+            state,
           };
 
     - name: Build message
