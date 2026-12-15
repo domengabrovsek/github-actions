@@ -314,18 +314,22 @@ jobs:
             fi
             OPEN=$(jq '[.reviewThreads.nodes[]
               | select(.isResolved | not) | select(.comments.nodes[0].author.login == "github-actions")] | length' <<< "$PR")
-            # Claude's standing approvals, one "id commit" pair per line.
-            APPROVALS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" \
-              --jq '.[] | select(.user.login == "github-actions[bot]" and .state == "APPROVED") | "\(.id) \(.commit_id)"')
+            # Claude's reviews that carry a state, oldest first, one "id commit state" per line.
+            REVIEWS=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and .state != "COMMENTED") | "\(.id) \(.commit_id) \(.state)"')
+            APPROVALS=$(grep ' APPROVED$' <<< "$REVIEWS" | cut -d' ' -f1,2 || true)
+            # GitHub counts only the newest of these, so a dismissed one there hides older approvals.
+            LATEST_STATE=$(tail -n 1 <<< "$REVIEWS" | cut -d' ' -f3)
             # commit_id pins the approval to the commit checked above, so a push that
             # lands before this call never inherits it.
             if [ "$OPEN" -eq 0 ]; then
               ON_HEAD=$(grep " $HEAD_SHA$" <<< "$APPROVALS" | cut -d' ' -f1 || true)
-              if [ -z "$ON_HEAD" ]; then
+              if [ -z "$ON_HEAD" ] || [ "$LATEST_STATE" != "APPROVED" ]; then
                 gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews" \
                   -f commit_id="$HEAD_SHA" -f event=APPROVE -f body="$(shuf -n 1 <<< "$APPROVAL_MESSAGES")" --silent
               else
-                tail -n +2 <<< "$ON_HEAD" | while read -r EXTRA_ID; do
+                # Keep the newest approval: dismissing it would leave a dismissal as the newest review.
+                sed '$d' <<< "$ON_HEAD" | while read -r EXTRA_ID; do
                   gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/reviews/$EXTRA_ID/dismissals" \
                     -f message="Duplicate approval." -f event=DISMISS --silent ||
                     echo "::warning::Review $EXTRA_ID was already dismissed."
@@ -342,8 +346,8 @@ jobs:
           }
           # Approval decisions from overlapping runs are not serialized, so each
           # run decides twice. The second pass sees any write that landed in
-          # between: open threads withdraw every approval, and a second approval
-          # of the same commit is dismissed. Both runs may dismiss the same review,
+          # between: open threads withdraw every approval, and older approvals
+          # of the same commit are dismissed. Both runs may dismiss the same review,
           # so a failed dismissal only warns.
           decide
           decide
