@@ -14,10 +14,10 @@
 # setup-token`, kept in AWS SSM. A job assumes the github-reviewer role via
 # OIDC and reads it at runtime, so no repo stores the token. The role trusts
 # only repos onboarded in home-infra running this file from main, so callers use
-# @main. The jobs that hold the token run on GitHub-hosted runners, because
-# the reviewer holds it while it reads untrusted PR content. The two jobs that
-# only post finished replies hold no token and run no PR code, so they follow
-# the optional runs-on input.
+# @main. Every job follows the optional runs-on input. The jobs that hold the
+# token read untrusted PR content, so a runner must be a fresh machine per job
+# that leaves nothing behind: a GitHub-hosted VM, or the VPS CI runner's
+# throwaway VM. Never point runs-on at a runner shared between jobs.
 #
 # Claude checks each change against agent-config's AGENTS.md and review
 # checklist, read from main, plus the caller repo's own AGENTS.md or
@@ -85,7 +85,7 @@ on:
         required: false
         type: string
         default: '"ubuntu-latest"'
-        description: 'Runner labels as JSON for the two reply-posting jobs only; pass vars.CI_RUNNER'
+        description: 'Runner labels as JSON for every job; pass vars.CI_RUNNER'
 
 permissions:
   contents: read
@@ -129,9 +129,9 @@ jobs:
        github.event.label.name == 'safe-to-review' &&
        github.event.sender.login == github.repository_owner &&
        github.event.pull_request.head.repo.full_name != github.repository)
-    # A VM, not ubuntu-slim: Claude's bubblewrap sandbox needs user namespaces,
-    # which the unprivileged slim container lacks. arm64 is the cheapest VM.
-    runs-on: ubuntu-24.04-arm
+    # Needs a VM, not ubuntu-slim: Claude's bubblewrap sandbox needs user
+    # namespaces, which the unprivileged slim container lacks.
+    runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -143,6 +143,12 @@ jobs:
     outputs:
       result: ${{ steps.review.outputs.structured_output }}
     steps:
+      # This job holds the Claude token, so refuse a runner that outlives the job.
+      - name: Require a throwaway runner
+        if: runner.environment != 'github-hosted' && !startsWith(runner.name, 'vps-gha-')
+        run: |
+          echo "::error::$RUNNER_NAME is neither GitHub-hosted nor a VPS job VM; refusing to load credentials."
+          exit 1
       - name: Remove the review label
         if: github.event_name == 'pull_request_target'
         env:
@@ -412,7 +418,7 @@ jobs:
       github.event.comment.user.login == github.repository_owner &&
       github.event.pull_request.head.repo.full_name == github.repository
     # Same sandbox constraint as the review job.
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -424,6 +430,12 @@ jobs:
     outputs:
       result: ${{ steps.reply.outputs.structured_output }}
     steps:
+      # This job holds the Claude token, so refuse a runner that outlives the job.
+      - name: Require a throwaway runner
+        if: runner.environment != 'github-hosted' && !startsWith(runner.name, 'vps-gha-')
+        run: |
+          echo "::error::$RUNNER_NAME is neither GitHub-hosted nor a VPS job VM; refusing to load credentials."
+          exit 1
       - name: Checkout
         uses: domengabrovsek/github-actions/.github/actions/checkout@main
         with:
