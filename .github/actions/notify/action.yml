@@ -97,6 +97,39 @@ runs:
             return `  ${sha} - ${message}`;
           }).join('\n');
 
+    # A deploy result also updates the Telegram message of the pull request that
+    # shipped it: the relay edits that message and sets a reaction, and sends this
+    # one as a normal message only when it holds no message for a merged PR. Needs
+    # pull-requests: read. Without it, or with no merged PR, the message goes out as
+    # before. ci_status counts only for workflows named like "Deploy".
+    - name: Find the shipped pull request
+      id: shipped
+      if: >-
+        (inputs.event_type == 'deploy_success' || inputs.event_type == 'deploy_failure' ||
+        (inputs.event_type == 'ci_status' && contains(inputs.title, 'Deploy') &&
+        (inputs.status == 'success' || inputs.status == 'failure')))
+      continue-on-error: true
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        EVENT_TYPE: ${{ inputs.event_type }}
+        STATUS: ${{ inputs.status }}
+      with:
+        result-encoding: json
+        script: |
+          const sha = context.payload.workflow_run?.head_sha || context.sha;
+          const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            commit_sha: sha,
+          });
+          const shipped = pulls.find((p) => p.merged_at && p.merge_commit_sha === sha);
+          if (!shipped) return null;
+          const ok = process.env.EVENT_TYPE === 'deploy_success' || process.env.STATUS === 'success';
+          return {
+            pr: { repo: `${context.repo.owner}/${context.repo.repo}`, number: shipped.number },
+            state: ok ? 'deployed' : 'deploy_failed',
+          };
+
     - name: Build message
       id: format
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -256,8 +289,10 @@ runs:
         MESSAGE_TEXT: ${{ steps.format.outputs.result }}
         CHAT_ID: ${{ inputs.chat_id }}
         API_URL: ${{ inputs.api_url }}
+        SHIPPED: ${{ steps.shipped.outputs.result || 'null' }}
       run: |
-        payload=$(jq -n --arg text "$MESSAGE_TEXT" --arg chat_id "$CHAT_ID" '{chat_id: $chat_id, message: {text: $text}}')
+        payload=$(jq -n --arg text "$MESSAGE_TEXT" --arg chat_id "$CHAT_ID" --argjson shipped "$SHIPPED" \
+          '{chat_id: $chat_id, message: {text: $text}} + ($shipped // {})')
 
         echo "Sending notification to Telegram..."
         response=$(curl -s -w "\n%{http_code}" -X POST "$API_URL" \
