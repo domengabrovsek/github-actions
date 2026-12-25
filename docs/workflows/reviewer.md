@@ -31,6 +31,7 @@ jobs:
     uses: domengabrovsek/github-actions/.github/workflows/reviewer.yml@main
     with:
       aws_role_arn: ${{ vars.REVIEWER_ROLE_ARN }}
+      runs-on: ${{ vars.CI_RUNNER }}
 ```
 
 ## Inputs
@@ -38,6 +39,7 @@ jobs:
 | Input | Default | Description |
 |-------|---------|-------------|
 | `aws_role_arn` | required | AWS IAM role ARN to assume via OIDC for reading the Claude token. |
+| `runs-on` | `'"ubuntu-latest"'` | Runner labels as JSON for every job. Pass `${{ vars.CI_RUNNER }}`. Empty falls back to `ubuntu-latest`. The two Claude jobs refuse a runner shared between jobs, as [Notes](#notes) explains. |
 
 ## Jobs
 
@@ -67,5 +69,5 @@ Each job sets its own permissions, and the caller's grant is the ceiling. The ca
 - Draft PRs get no review until they are ready.
 - Claude answers only the owner's replies, only in threads Claude started, and stops after five replies in one thread.
 - A fork review fails when the PR head moved past the labeled commit, because Claude's comments land on the live head. Add the label again to review the new push.
-- The approval is pinned to the reviewed commit. On a same-repo PR each push starts a new review of the whole diff. Branch protection on managed repos dismisses stale approvals, so the push clears the old approval (`.github/workflows/reviewer.yml:10-11`). In a caller repo without that rule, the old approval stays and still counts toward merge. On a fork PR a push starts no review until the owner adds the label again. When a review opens or reopens a thread, the approval step dismisses Claude's standing approvals and approves again once no thread is open (`.github/workflows/reviewer.yml:9-11`, `.github/workflows/reviewer.yml:23-25`).
+- The approval is pinned to the reviewed commit. On a same-repo PR each push starts a new review of the whole diff. Branch protection on public managed repos dismisses stale approvals, so the push clears the old approval (`.github/workflows/reviewer.yml:10-11`). In a caller repo without that rule, such as a private one, the old approval stays and still counts toward merge. On a fork PR a push starts no review until the owner adds the label again. When a review opens or reopens a thread, the approval step dismisses Claude's standing approvals and approves again once no thread is open (`.github/workflows/reviewer.yml:9-11`, `.github/workflows/reviewer.yml:23-25`).
 - Private repos spend Actions minutes on each review.
