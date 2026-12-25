@@ -31,6 +31,7 @@ jobs:
     uses: domengabrovsek/github-actions/.github/workflows/reviewer.yml@main
     with:
       aws_role_arn: ${{ vars.REVIEWER_ROLE_ARN }}
+      runs-on: ${{ vars.CI_RUNNER }}
 ```
 
 ## Inputs
@@ -38,6 +39,7 @@ jobs:
 | Input | Default | Description |
 |-------|---------|-------------|
 | `aws_role_arn` | required | AWS IAM role ARN to assume via OIDC for reading the Claude token. |
+| `runs-on` | `'"ubuntu-latest"'` | Runner labels as JSON for every job. Pass `${{ vars.CI_RUNNER }}`. Empty falls back to `ubuntu-latest`. The two Claude jobs refuse a runner shared between jobs, as [Notes](#notes) explains. |
 
 ## Jobs
 
