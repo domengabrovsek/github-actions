@@ -39,7 +39,7 @@ jobs:
 ## Notes
 
 - **One job:** all checks share one job because GitHub bills every job for at least one minute, and a job per check would repeat `npm ci`. Each check step uses `continue-on-error`, so every check runs and shows in the log. A final `Verify` step fails the job when any check failed. Skipped checks count as passing.
-- **Status checks:** the job reports as `<caller job id> / Checks`, for example `ci / Checks`, plus `ci / Actionlint` when `actionlint` is on. This workflow has no gate job. Branch protection on managed repos requires a check named `Gate` (see [architecture](../architecture.md#design-decisions)), so the consumer adds this job under `jobs:` next to `ci`. It reports as `Gate` and fails when any job it lists did not succeed:
+- **Status checks:** the job reports as `<caller job id> / Checks`, for example `ci / Checks`, plus `ci / Actionlint` when `actionlint` is on. This workflow has no gate job. Branch protection on public managed repos requires a check named `Gate` (see [architecture](../architecture.md#design-decisions)), so the consumer adds this job under `jobs:` next to `ci`. It reports as `Gate` and fails when any job it lists did not succeed:
 
   ```yaml
     gate:

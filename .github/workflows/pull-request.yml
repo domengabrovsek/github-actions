@@ -2,7 +2,7 @@ name: Pull Request
 
 # This repo has no PR CI of its own. The Gate job exists so branch protection
 # (managed in the home-infra github stack) can require a single "Gate" status
-# check uniformly across every managed repo.
+# check uniformly across every public managed repo.
 
 on:
   pull_request:
