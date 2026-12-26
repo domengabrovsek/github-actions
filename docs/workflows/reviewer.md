@@ -39,7 +39,7 @@ jobs:
 | Input | Default | Description |
 |-------|---------|-------------|
 | `aws_role_arn` | required | AWS IAM role ARN to assume via OIDC for reading the Claude token. |
-| `runs-on` | `'"ubuntu-latest"'` | Runner labels as JSON for every job. Pass `${{ vars.CI_RUNNER }}`. Empty falls back to `ubuntu-latest`. The two Claude jobs refuse a runner shared between jobs, as [Notes](#notes) explains. |
+| `runs-on` | `'"ubuntu-latest"'` | Runner labels as JSON for every job. Pass `${{ vars.CI_RUNNER }}`. Empty falls back to `ubuntu-latest`. When it names `self-hosted` labels, the two Claude jobs ask for `["self-hosted","ci","vps"]` instead, as [Notes](#notes) explains. |
 
 ## Jobs
 
@@ -64,7 +64,7 @@ Each job sets its own permissions, and the caller's grant is the ceiling. The ca
 - Claude checks each change against agent-config's `AGENTS.md` and `skills/review-pr/checklist.md` from `main`, plus the repo's own `AGENTS.md` or `CLAUDE.md`.
 - A `pull_request` run from a fork gets no OIDC token, so it cannot read the Claude token. Fork PRs get a review only when the owner adds the `safe-to-review` label, which starts a `pull_request_target` run. The `Review` job runs only when the label sender is the repo owner. The run checks out `main`, reads a diff pinned to the labeled commit, removes the label, and skips reply rounds. A clean review approves, as on same-repo PRs.
 - Claude's approval never merges anything by itself while the owner is the only writer. Before giving another account write access, require a code-owner review so a steered approval cannot satisfy branch protection.
-- No job executes PR code. The review reads the diff and files as data. Every job runs on the `runs-on` input. The two Claude jobs hold the token while they read untrusted PR content, so they need a fresh machine per job that is discarded afterwards: a GitHub-hosted VM, or a VPS job VM from home-infra's runner autoscaler. Their first step fails on any other runner (`runner.environment` is not `github-hosted` and the name does not start with `vps-gha-`), so never pass labels of a runner shared between jobs. They also need a VM, not `ubuntu-slim`, because the bubblewrap sandbox needs unprivileged user namespaces.
+- No job executes PR code. The review reads the diff and files as data. The two posting jobs run on the `runs-on` input. The two Claude jobs hold the token while they read untrusted PR content, so they need a fresh machine per job that is discarded afterwards: a GitHub-hosted VM, or a VPS job VM from home-infra's runner autoscaler. Their first step fails on any other runner (`runner.environment` is not `github-hosted` and the name does not start with `vps-gha-`), so a `self-hosted` input is narrowed to the VPS labels for these two jobs. They also need a VM, not `ubuntu-slim`, because the bubblewrap sandbox needs unprivileged user namespaces.
 - Claude runs with `--model opus` and gets no shell, network, or file-write tools. It reads the checkout and PR data that earlier steps fetched to files.
 - Draft PRs get no review until they are ready.
 - Claude answers only the owner's replies, only in threads Claude started, and stops after five replies in one thread.

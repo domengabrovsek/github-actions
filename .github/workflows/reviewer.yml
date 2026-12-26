@@ -14,10 +14,10 @@
 # setup-token`, kept in AWS SSM. A job assumes the github-reviewer role via
 # OIDC and reads it at runtime, so no repo stores the token. The role trusts
 # only repos onboarded in home-infra running this file from main, so callers use
-# @main. Every job follows the optional runs-on input. The jobs that hold the
-# token read untrusted PR content, so a runner must be a fresh machine per job
-# that leaves nothing behind: a GitHub-hosted VM, or the VPS CI runner's
-# throwaway VM. Never point runs-on at a runner shared between jobs.
+# @main. The posting jobs follow the optional runs-on input. The jobs that hold the
+# token read untrusted PR content, so they need a fresh machine per job that
+# leaves nothing behind: a GitHub-hosted VM, or the VPS CI runner's throwaway
+# VM. When runs-on names self-hosted labels, those jobs ask for the VPS.
 #
 # Claude checks each change against agent-config's AGENTS.md and review
 # checklist, read from main, plus the caller repo's own AGENTS.md or
@@ -130,8 +130,9 @@ jobs:
        github.event.sender.login == github.repository_owner &&
        github.event.pull_request.head.repo.full_name != github.repository)
     # Needs a VM, not ubuntu-slim: Claude's bubblewrap sandbox needs user
-    # namespaces, which the unprivileged slim container lacks.
-    runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
+    # namespaces, which the unprivileged slim container lacks. A self-hosted
+    # input is narrowed to the VPS, because its job VMs are the only throwaway ones.
+    runs-on: ${{ fromJSON(contains(inputs.runs-on, 'self-hosted') && '["self-hosted","ci","vps"]' || inputs.runs-on || '"ubuntu-latest"') }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -417,8 +418,8 @@ jobs:
       github.event.comment.in_reply_to_id &&
       github.event.comment.user.login == github.repository_owner &&
       github.event.pull_request.head.repo.full_name == github.repository
-    # Same sandbox constraint as the review job.
-    runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
+    # Same runner constraints as the review job.
+    runs-on: ${{ fromJSON(contains(inputs.runs-on, 'self-hosted') && '["self-hosted","ci","vps"]' || inputs.runs-on || '"ubuntu-latest"') }}
     timeout-minutes: 15
     permissions:
       contents: read
