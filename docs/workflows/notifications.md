@@ -154,12 +154,13 @@ The action sends a `topic` with every message: `pull_requests` for the `pr_*` ev
 
 ## Per-repo chat IDs
 
-Point different repos at different chats by setting each repo's `TELEGRAM_CHAT_ID` variable - the workflow reference stays identical:
+Each repo sets its own `TELEGRAM_CHAT_ID` variable, and the workflow reference stays identical:
 
 ```yaml
-# Repo A sets TELEGRAM_CHAT_ID = 123456789, Repo B sets 987654321
 uses: domengabrovsek/github-actions/.github/workflows/notify.yml@main
 with:
   api_url: ${{ vars.TELEGRAM_API_URL }}
   chat_id: ${{ vars.TELEGRAM_CHAT_ID }}
 ```
+
+The value authorizes the call: the relay drops a message whose `chat_id` it does not allow. It does not choose the destination while the relay can use the topic, because every message names one (see [Topics](#topics)). A different `chat_id` receives the message only when the relay falls back to posting without the topic.
