@@ -148,14 +148,19 @@ The relay keeps one Telegram message per pull request. A `deploy_started`, `depl
 
 The lookup needs `pull-requests: read` in the calling job. Without it the lookup fails quietly and the notice is posted as before.
 
+### Topics
+
+The action sends a `topic` with every message: `pull_requests` for the `pr_*` events and `deploys` for every other event. The relay posts a message that names a topic through the assistant bot, into that topic of the owner's chat. `chat_id` must still be a chat the relay allows, but it no longer picks where such a message lands. When the relay cannot use the topic, it posts the message to the chat as before (`.github/actions/notify/action.yml`, the Send step).
+
 ## Per-repo chat IDs
 
-Point different repos at different chats by setting each repo's `TELEGRAM_CHAT_ID` variable - the workflow reference stays identical:
+Each repo sets its own `TELEGRAM_CHAT_ID` variable, and the workflow reference stays identical:
 
 ```yaml
-# Repo A sets TELEGRAM_CHAT_ID = 123456789, Repo B sets 987654321
 uses: domengabrovsek/github-actions/.github/workflows/notify.yml@main
 with:
   api_url: ${{ vars.TELEGRAM_API_URL }}
   chat_id: ${{ vars.TELEGRAM_CHAT_ID }}
 ```
+
+The value authorizes the call: the relay drops a message whose `chat_id` it does not allow. It does not choose the destination while the relay can use the topic, because every message names one (see [Topics](#topics)). A different `chat_id` receives the message only when the relay falls back to posting without the topic.
