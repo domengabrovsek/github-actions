@@ -152,6 +152,8 @@ The lookup needs `pull-requests: read` in the calling job. Without it the lookup
 
 The action sends a `topic` with every message: `pull_requests` for the `pr_*` events and `deploys` for every other event. The relay posts a message that names a topic through the assistant bot, into that topic of the owner's chat. `chat_id` must still be a chat the relay allows, but it no longer picks where such a message lands. When the relay cannot use the topic, it posts the message to the chat as before (`.github/actions/notify/action.yml`, the Send step).
 
+The Deploys topic is silent. A failure asks the relay for sound with `"loud": true`: a `deploy_failure` event, and any other non-PR event whose `status` is `failure` or `timed_out`.
+
 ## Per-repo chat IDs
 
 Each repo sets its own `TELEGRAM_CHAT_ID` variable, and the workflow reference stays identical:
