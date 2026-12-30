@@ -16,8 +16,8 @@
 # only repos onboarded in home-infra running this file from main, so callers use
 # @main. The posting jobs follow the optional runs-on input. The jobs that hold the
 # token read untrusted PR content, so they need a fresh machine per job that
-# leaves nothing behind: a GitHub-hosted VM, or the VPS CI runner's throwaway
-# VM. When runs-on names self-hosted labels, those jobs ask for the VPS.
+# leaves nothing behind: a GitHub-hosted VM, or a throwaway job VM from
+# home-infra's runner autoscaler. Their first step refuses any other runner.
 #
 # Claude checks each change against agent-config's AGENTS.md and review
 # checklist, read from main, plus the caller repo's own AGENTS.md or
@@ -131,8 +131,8 @@ jobs:
        github.event.pull_request.head.repo.full_name != github.repository)
     # Needs a VM, not ubuntu-slim: Claude's bubblewrap sandbox needs user
     # namespaces, which the unprivileged slim container lacks. A self-hosted
-    # input is narrowed to the VPS, because its job VMs are the only throwaway ones.
-    runs-on: ${{ fromJSON(contains(inputs.runs-on, 'self-hosted') && '["self-hosted","ci","vps"]' || inputs.runs-on || '"ubuntu-latest"') }}
+    # input is narrowed to the CI labels, which only throwaway job VMs carry.
+    runs-on: ${{ fromJSON(contains(inputs.runs-on, 'self-hosted') && '["self-hosted","ci"]' || inputs.runs-on || '"ubuntu-latest"') }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -146,9 +146,9 @@ jobs:
     steps:
       # This job holds the Claude token, so refuse a runner that outlives the job.
       - name: Require a throwaway runner
-        if: runner.environment != 'github-hosted' && !startsWith(runner.name, 'vps-gha-')
+        if: runner.environment != 'github-hosted' && !startsWith(runner.name, 'air-gha-') && !startsWith(runner.name, 'vps-gha-')
         run: |
-          echo "::error::$RUNNER_NAME is neither GitHub-hosted nor a VPS job VM; refusing to load credentials."
+          echo "::error::$RUNNER_NAME is neither GitHub-hosted nor an autoscaler job VM; refusing to load credentials."
           exit 1
       - name: Remove the review label
         if: github.event_name == 'pull_request_target'
@@ -419,7 +419,7 @@ jobs:
       github.event.comment.user.login == github.repository_owner &&
       github.event.pull_request.head.repo.full_name == github.repository
     # Same runner constraints as the review job.
-    runs-on: ${{ fromJSON(contains(inputs.runs-on, 'self-hosted') && '["self-hosted","ci","vps"]' || inputs.runs-on || '"ubuntu-latest"') }}
+    runs-on: ${{ fromJSON(contains(inputs.runs-on, 'self-hosted') && '["self-hosted","ci"]' || inputs.runs-on || '"ubuntu-latest"') }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -433,9 +433,9 @@ jobs:
     steps:
       # This job holds the Claude token, so refuse a runner that outlives the job.
       - name: Require a throwaway runner
-        if: runner.environment != 'github-hosted' && !startsWith(runner.name, 'vps-gha-')
+        if: runner.environment != 'github-hosted' && !startsWith(runner.name, 'air-gha-') && !startsWith(runner.name, 'vps-gha-')
         run: |
-          echo "::error::$RUNNER_NAME is neither GitHub-hosted nor a VPS job VM; refusing to load credentials."
+          echo "::error::$RUNNER_NAME is neither GitHub-hosted nor an autoscaler job VM; refusing to load credentials."
           exit 1
       - name: Checkout
         uses: domengabrovsek/github-actions/.github/actions/checkout@main
