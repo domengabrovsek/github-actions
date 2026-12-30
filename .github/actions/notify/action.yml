@@ -292,7 +292,8 @@ runs:
 
     # The relay sends a message that names a topic into that topic of the owner's chat:
     # pull request events to pull_requests, everything else to deploys. A relay that
-    # cannot use the topic sends the message to the chat as before.
+    # cannot use the topic sends the message to the chat as before. The deploys topic is
+    # silent, so a failure asks the relay for sound.
     - name: Send Telegram notification
       shell: bash
       env:
@@ -301,15 +302,23 @@ runs:
         CHAT_ID: ${{ inputs.chat_id }}
         API_URL: ${{ inputs.api_url }}
         SHIPPED: ${{ steps.shipped.outputs.result || 'null' }}
+        STATUS: ${{ inputs.status }}
       run: |
         case "$EVENT_TYPE" in
           pr_*) topic=pull_requests ;;
           *) topic=deploys ;;
         esac
 
+        loud=false
+        case "$EVENT_TYPE:$STATUS" in
+          pr_*) ;;
+          deploy_failure:*|*:failure|*:timed_out) loud=true ;;
+        esac
+
         payload=$(jq -n --arg text "$MESSAGE_TEXT" --arg chat_id "$CHAT_ID" --arg topic "$topic" \
-          --argjson shipped "$SHIPPED" \
-          '{chat_id: $chat_id, topic: $topic, message: {text: $text}} + ($shipped // {})')
+          --argjson shipped "$SHIPPED" --argjson loud "$loud" \
+          '{chat_id: $chat_id, topic: $topic, message: {text: $text}} + ($shipped // {})
+            + (if $loud then {loud: true} else {} end)')
 
         echo "Sending notification to Telegram..."
         response=$(curl -s -w "\n%{http_code}" -X POST "$API_URL" \
