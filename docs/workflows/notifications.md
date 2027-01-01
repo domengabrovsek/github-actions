@@ -148,6 +148,10 @@ The relay keeps one Telegram message per pull request. A `deploy_started`, `depl
 
 The lookup needs `pull-requests: read` in the calling job. Without it the lookup fails quietly and the notice is posted as before.
 
+### One message per deploy
+
+A deploy that lands on no pull request's message still shows as one message. Every `deploy_started`, `deploy_success` and `deploy_failure` carries a `key` built from the repository, the run id and the run attempt, plus its `state`. The relay posts the first message of a key and edits it for the later ones, with the same ⚡, 🏆 and 😱 reactions. So the start and the result must be sent from the same workflow run. A failure is also sent as a message of its own, because an edit makes no sound (`.github/actions/notify/action.yml`, the Send step).
+
 ### Topics
 
 The action sends a `topic` with every message: `pull_requests` for the `pr_*` events and `deploys` for every other event. The relay posts a message that names a topic through the assistant bot, into that topic of the owner's chat. `chat_id` must still be a chat the relay allows, but it no longer picks where such a message lands. When the relay cannot use the topic, it posts the message to the chat as before (`.github/actions/notify/action.yml`, the Send step).
