@@ -293,7 +293,9 @@ runs:
     # The relay sends a message that names a topic into that topic of the owner's chat:
     # pull request events to pull_requests, everything else to deploys. A relay that
     # cannot use the topic sends the message to the chat as before. The deploys topic is
-    # silent, so a failure asks the relay for sound.
+    # silent, so a failure asks the relay for sound. A deploy start and its result carry
+    # one key, so the relay keeps them as one message that it edits when no pull request
+    # message takes them.
     - name: Send Telegram notification
       shell: bash
       env:
@@ -315,10 +317,23 @@ runs:
           deploy_failure:*|*:failure|*:timed_out) loud=true ;;
         esac
 
+        case "$EVENT_TYPE" in
+          deploy_started) state=deploying ;;
+          deploy_success) state=deployed ;;
+          deploy_failure) state=deploy_failed ;;
+          *) state= ;;
+        esac
+        keyed=null
+        if [ -n "$state" ]; then
+          # A new attempt of a run is a new deploy, so it gets a message of its own.
+          keyed=$(jq -n --arg key "$GITHUB_REPOSITORY:$GITHUB_RUN_ID:$GITHUB_RUN_ATTEMPT" \
+            --arg state "$state" '{key: $key, state: $state}')
+        fi
+
         payload=$(jq -n --arg text "$MESSAGE_TEXT" --arg chat_id "$CHAT_ID" --arg topic "$topic" \
-          --argjson shipped "$SHIPPED" --argjson loud "$loud" \
-          '{chat_id: $chat_id, topic: $topic, message: {text: $text}} + ($shipped // {})
-            + (if $loud then {loud: true} else {} end)')
+          --argjson shipped "$SHIPPED" --argjson keyed "$keyed" --argjson loud "$loud" \
+          '{chat_id: $chat_id, topic: $topic, message: {text: $text}} + ($keyed // {})
+            + ($shipped // {}) + (if $loud then {loud: true} else {} end)')
 
         echo "Sending notification to Telegram..."
         response=$(curl -s --connect-timeout 5 --max-time 20 -w "\n%{http_code}" -X POST "$API_URL" \
