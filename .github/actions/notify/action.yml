@@ -321,7 +321,7 @@ runs:
             + (if $loud then {loud: true} else {} end)')
 
         echo "Sending notification to Telegram..."
-        response=$(curl -s -w "\n%{http_code}" -X POST "$API_URL" \
+        response=$(curl -s --connect-timeout 5 --max-time 20 -w "\n%{http_code}" -X POST "$API_URL" \
           -H "Content-Type: application/json" \
           -d "$payload") || true
 
@@ -336,5 +336,7 @@ runs:
           exit 0
         else
           # Deploy jobs wait for this step, so a lost message must not stop them.
-          echo "::warning title=Telegram message not sent::The relay answered HTTP $http_code"
+          reason="The relay answered HTTP $http_code"
+          [ "$http_code" = 000 ] && reason="The relay did not answer"
+          echo "::warning title=Telegram message not sent::$reason"
         fi
