@@ -84,6 +84,7 @@ jobs:
   deploy:
     name: Deploy to Cloudflare Pages
     runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
+    timeout-minutes: 20
     permissions:
       id-token: write
       contents: read

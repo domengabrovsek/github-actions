@@ -87,11 +87,17 @@ on:
         type: boolean
         default: false
         description: 'Lint .github/workflows with actionlint. Opt-in: off by default so repos with pre-existing warnings are not broken.'
+      timeout-minutes:
+        required: false
+        type: number
+        default: 20
+        description: 'Minutes before the Checks job is stopped. Keep it at 60 or below.'
 
 jobs:
   checks:
     name: Checks
     runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
     steps:
       # Install once for the whole job. The former per-check jobs each repeated
       # this npm ci, which was both the slow part and a billed minute apiece.
@@ -167,6 +173,7 @@ jobs:
     name: Actionlint
     if: inputs.actionlint
     runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
+    timeout-minutes: 5
     steps:
       - uses: domengabrovsek/github-actions/.github/actions/checkout@main
       - uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0

@@ -114,6 +114,7 @@ jobs:
     name: IaC Scan (trivy)
     if: inputs.iac_scan
     runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
+    timeout-minutes: 10
     permissions:
       contents: read
       # Publishing SARIF needs this; the caller must grant it at workflow level too.

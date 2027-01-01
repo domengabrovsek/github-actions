@@ -25,6 +25,7 @@ on:
 jobs:
   get-commits:
     runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-latest"') }}
+    timeout-minutes: 5
     outputs:
       commits: ${{ steps.format-commits.outputs.result }}
     steps:
