@@ -32,6 +32,7 @@ jobs:
 | `build_command` | `npm run build` | Build command. Empty skips it and the artifact assertion. |
 | `build_artifact_path` | `''` | Path asserted to exist after build (e.g. `dist`). Empty skips the assertion. |
 | `actionlint` | `false` | Lint `.github/workflows` with actionlint. Off by default. |
+| `timeout-minutes` | `20` | Minutes before the `Checks` job is stopped. Raise it for a repo whose checks run longer, and keep it at 60 or below. `Actionlint` has a fixed limit of 5 minutes. |
 | `node-version-file` | `.nvmrc` | File that pins the Node version. |
 | `install-args` | `''` | Extra args appended to the baseline `npm ci --ignore-scripts --no-audit --no-fund`. |
 | `runs-on` | `'"ubuntu-latest"'` | Runner labels as JSON for the `Checks` and `Actionlint` jobs, e.g. `'["self-hosted","air"]'`. Pass `${{ vars.CI_RUNNER }}`. Empty falls back to `ubuntu-latest`. |
