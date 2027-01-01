@@ -86,7 +86,7 @@ jobs:
 
 ## Formatter (`telegram-notify.yml` and the `notify` action)
 
-The message builder lives in the composite action `.github/actions/notify`. It owns all formatting: header emoji, labels, field order, spacing, 300-char body truncation, and the derived Repository line. Callers supply data through typed inputs and pick the layout with `event_type`. There is no free-form message input. Free text such as a comment goes in `body`, which renders on a fixed Comment line, so every message it sends looks the same. It fails the step when the webhook returns a non-2xx status.
+The message builder lives in the composite action `.github/actions/notify`. It owns all formatting: header emoji, labels, field order, spacing, 300-char body truncation, and the derived Repository line. Callers supply data through typed inputs and pick the layout with `event_type`. There is no free-form message input. Free text such as a comment goes in `body`, which renders on a fixed Comment line, so every message it sends looks the same. When the webhook cannot be reached or returns a non-2xx status, the step adds a warning to the run and passes, so a Telegram outage never stops a deploy that waits for it.
 
 The builder has two entry points, and both render the same message:
 
@@ -113,7 +113,7 @@ jobs:
       link: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 ```
 
-The same message sent as the last step of a deploy job that already runs. The action fails its step on a non-2xx webhook response, so `continue-on-error: true` keeps a Telegram outage from marking a good deploy as failed:
+The same message sent as the last step of a deploy job that already runs. A message that cannot be sent is only a warning. `continue-on-error: true` keeps any other error in the action, such as a failed message build, from marking a good deploy as failed:
 
 ```yaml
       - if: always()
