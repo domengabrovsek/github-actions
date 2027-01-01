@@ -150,7 +150,7 @@ The lookup needs `pull-requests: read` in the calling job. Without it the lookup
 
 ### One message per deploy
 
-A deploy that lands on no pull request's message still shows as one message. Every `deploy_started`, `deploy_success` and `deploy_failure` carries a `key` built from the repository, the run id and the run attempt, plus its `state`. The relay posts the first message of a key and edits it for the later ones, with the same ⚡, 🏆 and 😱 reactions. So the start and the result must be sent from the same workflow run. A failure is also sent as a message of its own, because an edit makes no sound (`.github/actions/notify/action.yml`, the Send step).
+A deploy that lands on no pull request's message still shows as one message. Every `deploy_started`, `deploy_success` and `deploy_failure` carries a `key` built from the repository, the run id and the run attempt, plus its `state`. The relay posts the first message of a key and edits it for the later ones, with the same ⚡, 🏆 and 😱 reactions. So the start and the result must be sent from the same workflow run. A run with more than one deploy, such as a matrix, shares one message, and a later result replaces an earlier one. The action has no input for a key per deploy, so add one before a run deploys more than once. A failure is also sent as a message of its own, because an edit makes no sound (`.github/actions/notify/action.yml`, the Send step).
 
 ### Topics
 
